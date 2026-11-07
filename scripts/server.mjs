@@ -9,9 +9,12 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 export function startServer(port = 0) {
   const server = http.createServer((req, res) => {
-    const p = path.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    let p;
+    // ترميز % مكسور (مثل /%E0%A4%A) يرمي URIError — بدون هذا يسقط الخادم كله بطلب واحد
+    try { p = path.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)); }
+    catch { res.writeHead(400); return res.end(); }
     const file = path.join(ROOT, p);
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
